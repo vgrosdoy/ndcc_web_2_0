@@ -1,0 +1,20 @@
+sudo mysql ndcc -e "
+ALTER TABLE devices
+ADD COLUMN site_id INT NULL,
+ADD CONSTRAINT fk_equipment_site
+    FOREIGN KEY (site_id)
+    REFERENCES sites(id)
+    ON DELETE SET NULL;
+"
+
+sudo mysql ndcc -e "DESCRIBE devices;"
+
+
+sudo mysql ndcc -e "ALTER TABLE devices MODIFY COLUMN site_id INT AFTER description;"
+sudo mysql ndcc -e "UPDATE devices SET site_id= 2 WHERE id = 3;"
+
+
+sudo mysql ndcc -e "SELECT table_schema, table_name, column_name, data_type, is_nullable, column_default
+FROM information_schema.columns
+WHERE table_schema NOT IN ('information_schema', 'pg_catalog', 'mysql', 'performance_schema', 'sys')
+ORDER BY table_schema, table_name, ordinal_position;"
