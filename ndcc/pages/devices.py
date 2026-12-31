@@ -15,7 +15,6 @@ ACTIONS_SLOT = (
 def vendor_options(company_id: int | None) -> dict[int, str]:
     return services.vendor_choices(company_id) if company_id else {}
 
-
 def function_options(company_id: int | None) -> dict[int, str]:
     return services.function_choices(company_id) if company_id else {}
 
@@ -27,7 +26,8 @@ def site_options(company_id: int | None) -> dict[int, str]:
 @secured()
 def devices_page(user):
     scope = scope_of(user)
-    with frame(user, "Équipements réseau"):
+    print(f"Utilisateur : {user.username}, scope : {scope}")
+    with frame(user, "Équipements Réseau"):
 
         @ui.refreshable
         def table():

@@ -1,0 +1,10 @@
+- fields:
+    name: TPL_CORE_uplink_access
+    description: Template for CORE uplink access
+    first_line: interface Gi.*
+    last_lines: "!\n#\n$"
+    content: "description MyInterface"
+    function_name: CORE
+    type_name: BLOCK
+    cotation: 5
+

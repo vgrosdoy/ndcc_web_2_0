@@ -1,0 +1,9 @@
+- fields:
+    name: TPL_ACCESS_downlink_access
+    description: Template for ACCESS downlink access
+    first_line: "interface Gi.*"
+    last_lines: "!\n#\n$"
+    content: "description MyInterface"
+    function_name: ACCESS
+    type_name: BLOCK
+    cotation: 5

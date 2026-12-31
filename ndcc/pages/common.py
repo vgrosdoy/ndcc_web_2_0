@@ -47,11 +47,6 @@ def logout():
     ui.navigate.to("/login")
 
 
-# ---------- Gabarit et dialogues ----------
-# Copiez ici, sans modification, de l'ancien fichier :
-#   - password_dialog(user)
-#   - frame(user, title)   (avec son décorateur @contextmanager)
-#   - confirm_dialog(message, on_confirm)
 
 # ======================= Gabarit =======================
 def password_dialog(user):
@@ -83,36 +78,60 @@ def password_dialog(user):
     dialog.open()
 
 
+def nav_item(label: str, icon: str, path: str):
+    """Entrée du menu de gauche, surlignée sur la page courante."""
+    with ui.item(on_click=lambda: ui.navigate.to(path)).classes("w-full") as item:
+        with ui.item_section().props("avatar"):
+            ui.icon(icon)
+        with ui.item_section():
+            ui.label(label)
+    if ui.context.client.page.path == path:
+        item.classes("bg-blue-100 text-primary font-bold")
+
+
 @contextmanager
 def frame(user, title: str):
     ui.colors(primary="#1e3a5f")
+
+    # Menu de gauche (créé avant l'en-tête pour que le bouton puisse l'ouvrir et le fermer)
+    app.storage.user.setdefault("menu_open", True)   # ouvert par défaut
+    with ui.left_drawer(top_corner=False, bordered=True).props("width=240 behavior=desktop").classes("p-2").bind_value(app.storage.user, "menu_open") as drawer:
+        with ui.list().classes("w-full"):
+            nav_item("Tableau de bord", "dashboard", "/")
+            nav_item("Équipements", "router", "/devices")
+            nav_item("Sites", "place", "/sites")
+            nav_item("Constructeurs", "factory", "/vendors")
+            nav_item("Fonctions", "category", "/functions")
+            nav_item("Configurations", "article", "/configs")
+            nav_item("Templates", "description", "/templates")
+            if user.is_admin:
+                ui.separator()
+                ui.item_label("Administration").props("header")
+                nav_item("Entreprises", "business", "/admin/companies")
+                nav_item("Utilisateurs", "group", "/admin/users")
+                nav_item("Types", "label", "/template-types")
+
+    # Barre du haut : titre, utilisateur connecté, mot de passe, déconnexion
     with ui.header().classes("items-center justify-between"):
-        with ui.row().classes("items-baseline gap-3"):
+        with ui.row().classes("items-center gap-3"):
+            ui.button(icon="menu", on_click=drawer.toggle).props("flat round dense color=white")
             ui.label(APP_CODE).classes("text-2xl font-bold")
             ui.label(APP_NAME).classes("text-sm opacity-80")
-        with ui.row().classes("items-center gap-4"):
-            ui.link("Tableau de bord", "/").classes("text-white")
-            ui.link("Équipements", "/devices").classes("text-white")
-            ui.link("Sites", "/sites").classes("text-white")
-            ui.link("Fonctions", "/functions").classes("text-white")
-            ui.link("Constructeurs", "/vendors").classes("text-white")
-            ui.link("Configurations", "/configs").classes("text-white")
-            ui.link("Templates", "/templates").classes("text-white")
-            if user.is_admin:
-                ui.link("Entreprises", "/admin/companies").classes("text-white")
-                ui.link("Utilisateurs", "/admin/users").classes("text-white")
-                ui.link("Template Types", "/template-types").classes("text-white")
+        with ui.row().classes("items-center gap-3"):
             company = user.company.name if user.company else "Administration"
-            ui.label(f"{user.full_name or user.username} · {company}").classes("text-sm opacity-80")
+            ui.icon("account_circle").classes("text-2xl")
+            ui.label(f"{user.full_name or user.username} · {company}").classes("text-sm")
             ui.button(icon="key", on_click=lambda: password_dialog(user)).props(
                 "flat round dense color=white"
             ).tooltip("Changer mon mot de passe")
             ui.button(icon="logout", on_click=logout).props("flat round dense color=white").tooltip(
                 "Déconnexion"
             )
-    with ui.column().classes("w-full max-w-5xl mx-auto p-4 gap-4"):
+
+    with ui.column().classes("w-full max-w-6xl mx-auto p-4 gap-4"):
         ui.label(title).classes("text-xl font-semibold")
         yield
+
 
 
 def confirm_dialog(message: str, on_confirm):

@@ -1,14 +1,24 @@
+# Python
+.venv/
 .env
 .env.example
-logs
-.venv
 .nicegui
-
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+
+
+# ===== NDCC_WEB_x_x PROJECT =====
+logs
 
 ndcc_files_configs
-ndcc_files_templates
+ndcc_files_templates/*
+!ndcc_files_templates/initials/
 ndcc_files_devices
 
 ndcc_backup.sql

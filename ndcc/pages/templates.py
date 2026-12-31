@@ -1,16 +1,22 @@
 from nicegui import ui
 
-from .. import services
 from .common import confirm_dialog, frame, scope_of, secured
+from .. import services, template_export
 
 ACTIONS_SLOT = (
     '<q-td :props="props">'
+    '<q-btn flat dense icon="visibility">'
+    '<q-tooltip max-width="600px">'
+    '<div style="white-space: pre-wrap; font-family: monospace; font-size: 13px">'
+    r'{{ (props.row.content || "(vide)").replace(/\\n/g, "\n") }}'
+    '</div></q-tooltip></q-btn>'
+    "<q-btn flat dense icon=\"description\" title=\"Générer le fichier\" "
+    "@click=\"$parent.$emit('generate', props.row)\" />"
     "<q-btn flat dense icon=\"edit\" @click=\"$parent.$emit('edit', props.row)\" />"
     "<q-btn flat dense color=\"negative\" icon=\"delete\" "
     "@click=\"$parent.$emit('remove', props.row)\" />"
     "</q-td>"
 )
-
 
 @ui.page("/templates")
 @secured()
@@ -31,6 +37,7 @@ def templates_page(user):
             columns = [{"name": k, "label": v, "field": k, "align": "left"} for k, v in fields]
             t = ui.table(columns=columns, rows=rows, row_key="id").classes("w-full")
             t.add_slot("body-cell-actions", ACTIONS_SLOT)
+            t.on("generate", lambda e: generate(e.args["id"]))
             t.on("edit", lambda e: open_dialog(e.args))
             t.on("remove", lambda e: remove(e.args))
 
@@ -40,6 +47,16 @@ def templates_page(user):
                 table.refresh()
 
             confirm_dialog(f"Supprimer le template « {row['name']} » ?", do)
+
+        def generate(template_id: int | None = None):
+            written, errors = template_export.export_templates(scope, template_id)
+            for message in errors:
+                ui.notify(message, type="negative")
+            if written:
+                ui.notify(f"{len(written)} fichier(s) généré(s).", type="positive")
+            elif not errors:
+                ui.notify("Aucun template à générer.", type="warning")
+
 
         def open_dialog(row: dict | None = None):
             editing = row is not None
@@ -106,5 +123,7 @@ def templates_page(user):
                 ui.button("Annuler", on_click=dialog.close).props("flat")
             dialog.open()
 
-        ui.button("Ajouter un template", icon="add", on_click=lambda: open_dialog())
+        with ui.row():
+            ui.button("Ajouter un template", icon="add", on_click=lambda: open_dialog())
+            ui.button("Générer tous les templates", icon="description", on_click=lambda: generate())
         table()

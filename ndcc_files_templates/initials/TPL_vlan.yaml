@@ -1,0 +1,9 @@
+- fields:
+    name: TPL_vlan
+    description: Template for VLAN
+    first_line: vlan \d+
+    last_lines: "!\n#\n$"
+    content: name MyVlan
+    function_name: ACCESS
+    type_name: BLOCK
+    cotation: 2

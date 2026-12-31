@@ -37,6 +37,10 @@ MIN_PASSWORD_LENGTH = 8
 STORAGE_DIR = Path(
     os.getenv("NDCC_CONFIG_DIR") or Path(__file__).resolve().parent.parent / "data" / "configs"
 )
+# --- Génération des fichiers de templates ---
+TEMPLATE_DIR = Path(
+    os.getenv("NDCC_TEMPLATE_DIR") or Path(__file__).resolve().parent.parent / "ndcc_files_templates"
+)
 
 # --- Journalisation ---
 LOG_DIR = Path(os.getenv("NDCC_LOG_DIR") or Path(__file__).resolve().parent.parent / "logs")

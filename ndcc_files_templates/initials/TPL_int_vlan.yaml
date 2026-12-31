@@ -1,0 +1,10 @@
+- fields:
+    name: TPL_int_vlan
+    description: Template for INTERFACE VLAN
+    first_line: interface vlan \d+
+    last_lines: "!\n#\n$"
+    content: "description MyVlan\nip address 1.1.1.1 255.255.255.255\ntruc machin chose"
+    function_name: CORE
+    type_name: BLOCK
+    cotation: 5
+

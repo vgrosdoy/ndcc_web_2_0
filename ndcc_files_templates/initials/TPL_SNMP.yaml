@@ -1,0 +1,9 @@
+- fields:
+    name: TPL_SNMP
+    description: SNMP global configuration
+    first_line: interface vlan \d+
+    last_lines: ""
+    content: "snmp-server x.x.x.1 trap all\nsnmp-server x.x.x.2 trap all"
+    function_name: DISTRI
+    type_name: LINES
+    cotation: 2

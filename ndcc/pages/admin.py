@@ -61,7 +61,8 @@ def companies_page(user):
                         if row:
                             services.rename_company(row["id"], name.value)
                         else:
-                            services.add_company(name.value)
+                            for message in services.add_company(name.value):
+                                ui.notify(message, type="warning")
                     except ValueError as exc:
                         ui.notify(str(exc), type="negative")
                         return

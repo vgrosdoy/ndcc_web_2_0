@@ -4,3 +4,4 @@ PyMySQL>=1.1
 cryptography>=42.0
 python-dotenv>=1.0
 pyflakes>=4.1.0
+PyYAML>=6.0

@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from . import storage, audit
+from . import audit, storage, template_export, template_import
 from .config import ADMIN_PASSWORD, ADMIN_USERNAME, MIN_PASSWORD_LENGTH, VENDORS, DEFAULT_FUNCTIONS, DEFAULT_TEMPLATE_TYPES
 from .database import SessionLocal
 from .models import Company, ConfigFile, Dev_Functions, Device, Site, Template, User, Vendor, TemplateType
@@ -30,6 +30,8 @@ def _check_company_slug(s, name: str, exclude_id: int | None = None) -> None:
                 raise ValueError(
                     f"Le nom « {name} » donne le même répertoire que l'entreprise « {cname} »."
                 )
+            if slug.lower() == "initials":
+                raise ValueError("Le nom « initials » est réservé.")
         except ValueError as exc:
             if "même répertoire" in str(exc):
                 raise
@@ -210,7 +212,7 @@ def list_companies() -> list[dict]:
         ]
 
 
-def add_company(name: str) -> None:
+def add_company(name: str) -> list[str]:
     name = (name or "").strip()
     if not name:
         raise ValueError("Le nom de l'entreprise est obligatoire.")
@@ -219,15 +221,17 @@ def add_company(name: str) -> None:
         company = Company(name=name)
         s.add(company)
         try:
-            s.flush()  # obtient l'id de l'entreprise
-            s.add_all(TemplateType(company_id=company.id, name=n) for n in DEFAULT_TEMPLATE_TYPES)
+            s.flush()
             s.add_all(Vendor(company_id=company.id, name=v) for v in VENDORS)
             s.add_all(Dev_Functions(company_id=company.id, name=f) for f in DEFAULT_FUNCTIONS)
+            s.add_all(TemplateType(company_id=company.id, name=t) for t in DEFAULT_TEMPLATE_TYPES)
+            s.flush()
+            warnings = template_import.import_initial_templates(s, company.id)
             s.commit()
         except IntegrityError:
             s.rollback()
-            raise ValueError(f"L'entreprise « {name} » existe déjà.")
-
+            raise ValueError(f"Impossible de créer « {name} » : un élément existe déjà.")
+    return warnings
 
 def rename_company(company_id: int, name: str) -> None:
     name = (name or "").strip()
@@ -267,7 +271,7 @@ def rename_company(company_id: int, name: str) -> None:
             s.rollback()
             storage.rename_company_dir(name, old_name)
             raise
-
+        template_export.rename_company_files(old_name, name)
 
 def delete_company(company_id: int) -> None:
     with SessionLocal() as s:
@@ -294,6 +298,7 @@ def delete_company(company_id: int) -> None:
                 f"Constructeurs et fonctions de l'entreprise « {name} » supprimés avec elle",
             )
             storage.delete_company_dir(name)
+            template_export.delete_company_dir(name)
 
 
 # ======================= Utilisateurs =======================
@@ -751,6 +756,8 @@ def save_type(type_id, company_id, name) -> None:
     name = (name or "").strip().upper()
     if not name or len(name) > 20:
         raise ValueError("Le nom doit contenir de 1 à 20 caractères.")
+    if name not in DEFAULT_TEMPLATE_TYPES:
+        raise ValueError(f"Types autorisés : {', '.join(DEFAULT_TEMPLATE_TYPES)}.")
     with SessionLocal() as s:
         if type_id:
             item = s.get(TemplateType, type_id)
@@ -781,9 +788,11 @@ def delete_type(type_id: int, company_id: int | None = None) -> None:
 
 def _check_type(s, type_id, company_id) -> int:
     item = s.get(TemplateType, type_id) if type_id else None
-    if not item or item.company_id != company_id:
-        raise ValueError("Type invalide pour cette entreprise.")
+    if not item or item.company_id != company_id or item.name not in DEFAULT_TEMPLATE_TYPES:
+        raise ValueError("Type non autorisé pour ce template.")
     return item.id
+
+
 
 # ======================= Templates (par entreprise) =======================
 def _check_function(s, function_id, company_id) -> int:
@@ -884,6 +893,9 @@ def update_template(template_id, company_id, function_id, name, description, fie
         template = s.get(Template, template_id)
         if not template or (company_id is not None and template.company_id != company_id):
             raise ValueError("Template introuvable.")
+        old_name = template.name
+        owner_id = template.company_id
+        company_name = s.get(Company, owner_id).name
         template.function_id = _check_function(s, function_id, template.company_id)
         template.type_id = _check_type(s, fields.get("type"), template.company_id)
         template.name = name
@@ -895,16 +907,19 @@ def update_template(template_id, company_id, function_id, name, description, fie
         except IntegrityError:
             s.rollback()
             raise ValueError(f"Le template « {name} » existe déjà pour cette entreprise.")
-
+        template_export.sync_after_update(template_id, owner_id, company_name, old_name)
 
 
 def delete_template(template_id: int, company_id: int | None = None) -> None:
     with SessionLocal() as s:
         template = s.get(Template, template_id)
-        if template and (company_id is None or template.company_id == company_id):
-            s.delete(template)
-            s.commit()
-
+        if not template or (company_id is not None and template.company_id != company_id):
+            return
+        owner_id, name = template.company_id, template.name
+        company_name = s.get(Company, owner_id).name
+        s.delete(template)
+        s.commit()
+    template_export.remove_file(owner_id, company_name, name)
 
 # ======================= Constructeurs (par entreprise) =======================
 def vendor_choices(company_id: int) -> dict[int, str]:
